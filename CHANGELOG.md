@@ -1,6 +1,6 @@
 ## Unreleased
 
-* Add the `redirectionioTlsFingerprint`, `redirectionioTcpFingerprint` and `redirectionioHttp2Fingerprint` directives, sending with the logs the fingerprints of the client connection that a proxy in front of apache computed, as an expression, e.g. `redirectionioTlsFingerprint "%{HTTP:X-JA4}"`
+* Add the `redirectionioTlsFingerprint`, `redirectionioTcpFingerprint` and `redirectionioHttp2Fingerprint` directives, sending with the logs the fingerprints of the client connection that a proxy in front of apache computed, as an expression, e.g. `redirectionioTlsFingerprint "%{HTTP:X-JA4}"`. The value is only taken when the connection comes from one of the `redirectionioTrustedProxies` (whatever mod_remoteip resolved): add `always` to take it from any connection, for a value that a client cannot set
 
 ## 3.4.0 - 05-10-2026
 

@@ -56,6 +56,11 @@ typedef struct {
 } redirectionio_server;
 
 typedef struct {
+    ap_expr_info_t  *expr;
+    int             always;
+} redirectionio_fingerprint;
+
+typedef struct {
     const char*                         project_key;
     const char*                         scheme;
     redirectionio_server                server;
@@ -66,9 +71,9 @@ typedef struct {
     apr_pool_t                          *pool;
     apr_table_t                         *headers_set;
     struct REDIRECTIONIO_TrustedProxies *trusted_proxies;
-    ap_expr_info_t                      *tls_fingerprint;
-    ap_expr_info_t                      *tcp_fingerprint;
-    ap_expr_info_t                      *http2_fingerprint;
+    redirectionio_fingerprint           *tls_fingerprint;
+    redirectionio_fingerprint           *tcp_fingerprint;
+    redirectionio_fingerprint           *http2_fingerprint;
 } redirectionio_config;
 
 typedef struct {

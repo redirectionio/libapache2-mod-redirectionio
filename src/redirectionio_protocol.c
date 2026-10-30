@@ -21,7 +21,7 @@ static apr_status_t redirectionio_read_string(redirectionio_connection *conn, ch
 
 static apr_status_t redirectionio_send_protocol_header(redirectionio_connection *conn, const char *project_key, apr_uint16_t command, request_rec *r);
 
-static void redirectionio_protocol_set_fingerprint(request_rec *r, struct REDIRECTIONIO_Request *request, const char *name, ap_expr_info_t *fingerprint);
+static void redirectionio_protocol_set_fingerprint(request_rec *r, redirectionio_config *config, struct REDIRECTIONIO_Request *request, const char *name, redirectionio_fingerprint *fingerprint);
 
 apr_status_t redirectionio_protocol_match(redirectionio_connection *conn, redirectionio_context *ctx, request_rec *r, const char *project_key) {
     apr_uint32_t                    alen;
@@ -79,9 +79,9 @@ apr_status_t redirectionio_protocol_match(redirectionio_connection *conn, redire
     // the host on apache, so it is always overridable
     redirectionio_request_set_forwarded(ctx->request, r->useragent_ip, config->trusted_proxies, (uint8_t)allow_scheme_override, 1);
 
-    redirectionio_protocol_set_fingerprint(r, ctx->request, "tls", config->tls_fingerprint);
-    redirectionio_protocol_set_fingerprint(r, ctx->request, "tcp", config->tcp_fingerprint);
-    redirectionio_protocol_set_fingerprint(r, ctx->request, "http2", config->http2_fingerprint);
+    redirectionio_protocol_set_fingerprint(r, config, ctx->request, "tls", config->tls_fingerprint);
+    redirectionio_protocol_set_fingerprint(r, config, ctx->request, "tcp", config->tcp_fingerprint);
+    redirectionio_protocol_set_fingerprint(r, config, ctx->request, "http2", config->http2_fingerprint);
 
     // Serialize request
     request_serialized = redirectionio_request_json_serialize(ctx->request);
@@ -583,7 +583,7 @@ apr_status_t redirectionio_context_cleanup(void *context) {
     return APR_SUCCESS;
 }
 
-static void redirectionio_protocol_set_fingerprint(request_rec *r, struct REDIRECTIONIO_Request *request, const char *name, ap_expr_info_t *fingerprint) {
+static void redirectionio_protocol_set_fingerprint(request_rec *r, redirectionio_config *config, struct REDIRECTIONIO_Request *request, const char *name, redirectionio_fingerprint *fingerprint) {
     const char  *err = NULL;
     const char  *value;
 
@@ -591,7 +591,13 @@ static void redirectionio_protocol_set_fingerprint(request_rec *r, struct REDIRE
         return;
     }
 
-    value = ap_expr_str_exec(r, fingerprint, &err);
+    // a client could send the header a proxy in front is expected to set; mod_remoteip only
+    // changes useragent_ip, the connection keeps the address of the peer
+    if (!fingerprint->always && !redirectionio_trusted_proxies_contains(config->trusted_proxies, r->connection->client_ip)) {
+        return;
+    }
+
+    value = ap_expr_str_exec(r, fingerprint->expr, &err);
 
     if (err != NULL) {
         ap_log_rerror(APLOG_MARK, APLOG_ERR, 0, r, "mod_redirectionio: cannot evaluate the %s fingerprint: %s", name, err);

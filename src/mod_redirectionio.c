@@ -45,7 +45,7 @@ static const char *redirectionio_set_show_rule_ids(cmd_parms *cmd, void *cfg, co
 static const char *redirectionio_set_server(cmd_parms *cmd, void *dc, int argc, char *const argv[]);
 static const char *redirectionio_set_header(cmd_parms *cmd, void *cfg, const char *arg1, const char *arg2);
 static const char *redirectionio_set_trusted_proxies(cmd_parms *cmd, void *cfg, const char *arg);
-static const char *redirectionio_set_fingerprint(cmd_parms *cmd, void *cfg, const char *arg);
+static const char *redirectionio_set_fingerprint(cmd_parms *cmd, void *cfg, const char *arg, const char *flag);
 static const char *redirectionio_trace_enable(cmd_parms *cmd, void *cfg);
 static apr_status_t redirectionio_atoi(const char *line, apr_size_t len);
 
@@ -58,9 +58,9 @@ static const command_rec redirectionio_directives[] = {
     AP_INIT_TAKE1("redirectionioRuleIdsHeader", redirectionio_set_show_rule_ids, NULL, OR_ALL, "Show rule ids used on response header"),
     AP_INIT_TAKE2("redirectionioSetHeader", redirectionio_set_header, NULL, OR_ALL, "Add header to match in redirectionio request"),
     AP_INIT_TAKE1("redirectionioTrustedProxies", redirectionio_set_trusted_proxies, NULL, OR_ALL, "Trusted proxies to filter client ip"),
-    AP_INIT_TAKE1("redirectionioTlsFingerprint", redirectionio_set_fingerprint, "tls", OR_ALL, "Expression of the JA4 of the client TLS connection"),
-    AP_INIT_TAKE1("redirectionioTcpFingerprint", redirectionio_set_fingerprint, "tcp", OR_ALL, "Expression of the TCP SYN signature of the client, in the p0f format"),
-    AP_INIT_TAKE1("redirectionioHttp2Fingerprint", redirectionio_set_fingerprint, "http2", OR_ALL, "Expression of the HTTP/2 fingerprint of the client, in the Akamai format"),
+    AP_INIT_TAKE12("redirectionioTlsFingerprint", redirectionio_set_fingerprint, "tls", OR_ALL, "Expression of the JA4 of the client TLS connection, only taken from a trusted proxy unless followed by always"),
+    AP_INIT_TAKE12("redirectionioTcpFingerprint", redirectionio_set_fingerprint, "tcp", OR_ALL, "Expression of the TCP SYN signature of the client, in the p0f format, only taken from a trusted proxy unless followed by always"),
+    AP_INIT_TAKE12("redirectionioHttp2Fingerprint", redirectionio_set_fingerprint, "http2", OR_ALL, "Expression of the HTTP/2 fingerprint of the client, in the Akamai format, only taken from a trusted proxy unless followed by always"),
     AP_INIT_NO_ARGS("redirectionioTraceEnable", redirectionio_trace_enable, NULL, OR_ALL, "Enable trace for redirectionio"),
     { NULL }
 };
@@ -877,13 +877,19 @@ static const char *redirectionio_set_scheme(cmd_parms *cmd, void *cfg, const cha
     return NULL;
 }
 
-static const char *redirectionio_set_fingerprint(cmd_parms *cmd, void *cfg, const char *arg) {
-    redirectionio_config    *conf = (redirectionio_config*)cfg;
-    const char              *kind = (const char *)cmd->info;
-    const char              *err = NULL;
-    ap_expr_info_t          *expr;
+static const char *redirectionio_set_fingerprint(cmd_parms *cmd, void *cfg, const char *arg, const char *flag) {
+    redirectionio_config        *conf = (redirectionio_config*)cfg;
+    const char                  *kind = (const char *)cmd->info;
+    const char                  *err = NULL;
+    redirectionio_fingerprint   *fingerprint;
 
-    expr = ap_expr_parse_cmd(cmd, arg, AP_EXPR_FLAG_STRING_RESULT, &err, NULL);
+    if (flag != NULL && strcmp(flag, "always") != 0) {
+        return apr_pstrcat(cmd->pool, "Invalid flag '", flag, "', expected 'always'", NULL);
+    }
+
+    fingerprint = apr_pcalloc(cmd->pool, sizeof(redirectionio_fingerprint));
+    fingerprint->always = flag != NULL;
+    fingerprint->expr = ap_expr_parse_cmd(cmd, arg, AP_EXPR_FLAG_STRING_RESULT, &err, NULL);
 
     if (err != NULL) {
         return apr_pstrcat(cmd->pool, "Cannot parse expression '", arg, "': ", err, NULL);
@@ -894,11 +900,11 @@ static const char *redirectionio_set_fingerprint(cmd_parms *cmd, void *cfg, cons
     }
 
     if (strcmp(kind, "tls") == 0) {
-        conf->tls_fingerprint = expr;
+        conf->tls_fingerprint = fingerprint;
     } else if (strcmp(kind, "tcp") == 0) {
-        conf->tcp_fingerprint = expr;
+        conf->tcp_fingerprint = fingerprint;
     } else {
-        conf->http2_fingerprint = expr;
+        conf->http2_fingerprint = fingerprint;
     }
 
     return NULL;
