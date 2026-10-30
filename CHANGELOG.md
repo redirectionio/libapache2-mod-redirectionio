@@ -1,3 +1,7 @@
+## Unreleased
+
+* Add the `redirectionioTlsFingerprint`, `redirectionioTcpFingerprint` and `redirectionioHttp2Fingerprint` directives, sending with the logs the fingerprints of the client connection that a proxy in front of apache computed, as an expression, e.g. `redirectionioTlsFingerprint "%{HTTP:X-JA4}"`
+
 ## 3.4.0 - 05-10-2026
 
 * Update libredirectionio to 3.4.0: support the "tag logs" rule action and the `response_header` variable, drop a default port (80 or 443) from the request host

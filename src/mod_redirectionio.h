@@ -14,6 +14,7 @@
 #include "apr_network_io.h"
 #include "apr_strings.h"
 #include "apr_uri.h"
+#include "ap_expr.h"
 #include "redirectionio.h"
 
 #ifndef APR_UNIX
@@ -65,6 +66,9 @@ typedef struct {
     apr_pool_t                          *pool;
     apr_table_t                         *headers_set;
     struct REDIRECTIONIO_TrustedProxies *trusted_proxies;
+    ap_expr_info_t                      *tls_fingerprint;
+    ap_expr_info_t                      *tcp_fingerprint;
+    ap_expr_info_t                      *http2_fingerprint;
 } redirectionio_config;
 
 typedef struct {
